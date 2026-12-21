@@ -7,7 +7,7 @@ on:
         type: choice
         required: true
         default: ALL
-        options: [ALL, MM, LA, KH, VN, MY, DEPLOY]
+        options: [ALL, MM, LA, KH, VN, MY, SG, DEPLOY]
 permissions:
   contents: write
   pages: write
@@ -27,7 +27,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       TAG: mapdata-osm
       COUNTRY: ${{ inputs.country }}
-      PATTERN: '(MM|LA|KH|VN|MY)\.pmtiles'
+      PATTERN: '(MM|LA|KH|VN|MY|SG)\.pmtiles'
       LIMIT: '950000000'
     steps:
       - uses: actions/checkout@v4
@@ -62,8 +62,8 @@ jobs:
         run: |
           set -euo pipefail
           case "$COUNTRY" in
-            ALL) codes=(MM LA KH VN MY);;
-            MM|LA|KH|VN|MY) codes=("$COUNTRY");;
+            ALL) codes=(MM LA KH VN MY SG);;
+            MM|LA|KH|VN|MY|SG) codes=("$COUNTRY");;
             *) exit 1;;
           esac
           gh release download -R protomaps/go-pmtiles -p '*Linux_x86_64.tar.gz' -O "$RUNNER_TEMP/pmtiles.tgz"
@@ -98,7 +98,7 @@ jobs:
             gh release create "$TAG" --target main --latest=false --title "MapData" --notes "Country PMTiles, planning only."
           fi
           gh release upload "$TAG" new/*.pmtiles --clobber
-      - name: Save all five generated regions for review
+      - name: Save all six generated regions for review
         if: inputs.country != 'DEPLOY'
         uses: actions/upload-artifact@v4
         with:

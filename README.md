@@ -1,11 +1,11 @@
 # MapData
-AirNavFlow country OSM vector basemap (z0–13) for MM, LA, KH, VN, MY. Planning only; not certified for navigation.
+AirNavFlow country OSM vector basemap (z0–13) for MM, LA, KH, VN, MY, SG. Planning only; not certified for navigation.
 
 - Pages: https://spidersqdn.github.io/MapData/
 - Release: `mapdata-osm`; no PMTiles committed to Git.
 - Settings → Pages → Source: GitHub Actions (one-time setup).
 - Actions → Build and deploy → Run workflow → ALL or an individual country. DEPLOY republishes the Release without rebuilding. Single-country updates preserve the other countries.
-- The workflow generates all five GeoJSON regions from Natural Earth 1:10m admin-0 countries (v5.1.2), buffered 40 km in local metric projections. Download the regions from the run artifact for inspection. Border tiles and buffer areas deliberately overlap; no political or certified aviation boundary interpretation.
+- The workflow generates all six GeoJSON regions from Natural Earth 1:10m admin-0 countries (v5.1.2), buffered 40 km in local metric projections. Download the regions from the run artifact for inspection. Border tiles and buffer areas deliberately overlap; no political or certified aviation boundary interpretation.
 - Candidate site must be strictly below 950 MB (decimal). After deployment the workflow checks each file with Range 0–126, status 206, content range/size and PMTiles v3 signature.
 - Data: [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [Protomaps](https://protomaps.com/).
 - Boundaries: [Natural Earth public domain](https://www.naturalearthdata.com/about/terms-of-use/). Coverage is approximate and not a guarantee of offshore or FIR coverage.
