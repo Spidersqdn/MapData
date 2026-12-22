@@ -1,5 +1,8 @@
 name: Build and deploy OSM z13
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/build-and-deploy.yml', 'tools/regions.py']
   workflow_dispatch:
     inputs:
       country:
@@ -26,7 +29,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       TAG: mapdata-osm
-      COUNTRY: ${{ inputs.country }}
+      COUNTRY: ${{ inputs.country || 'MY-SG' }}
       PATTERN: '(MM|LA|KH|VN|MY|SG|MY-SG)\.pmtiles'
       LIMIT: '950000000'
     steps:
