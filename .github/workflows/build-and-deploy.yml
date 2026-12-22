@@ -2,7 +2,7 @@ name: Build and deploy OSM z13
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/build-and-deploy.yml', 'tools/regions.py']
+    paths: ['.github/workflows/build-and-deploy.yml']
   workflow_dispatch:
     inputs:
       country:
@@ -10,7 +10,7 @@ on:
         type: choice
         required: true
         default: ALL
-        options: [ALL, MM, LA, KH, VN, MY, SG, MY-SG, DEPLOY]
+        options: [ALL, MM, LA, KH, VN, MY-SG, DEPLOY]
 permissions:
   contents: write
   pages: write
@@ -29,8 +29,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       TAG: mapdata-osm
-      COUNTRY: ${{ inputs.country || 'MY-SG' }}
-      PATTERN: '(MM|LA|KH|VN|MY|SG|MY-SG)\.pmtiles'
+      COUNTRY: ${{ inputs.country || 'DEPLOY' }}
+      PATTERN: '(MM|LA|KH|VN|MY-SG)\.pmtiles'
       LIMIT: '950000000'
     steps:
       - uses: actions/checkout@v4
@@ -52,7 +52,7 @@ jobs:
             echo "No existing Release; first build."
           fi
       - name: Generate 40 km buffered country regions
-        if: inputs.country != 'DEPLOY'
+        if: env.COUNTRY != 'DEPLOY'
         run: |
           set -euo pipefail
           pip install 'shapely==2.1.2' 'pyproj==3.7.2'
@@ -61,12 +61,12 @@ jobs:
             -o "$RUNNER_TEMP/countries.geojson"
           python tools/regions.py "$RUNNER_TEMP/countries.geojson" regions
       - name: Build selected countries
-        if: inputs.country != 'DEPLOY'
+        if: env.COUNTRY != 'DEPLOY'
         run: |
           set -euo pipefail
           case "$COUNTRY" in
-            ALL) codes=(MM LA KH VN MY SG);;
-            MM|LA|KH|VN|MY|SG|MY-SG) codes=("$COUNTRY");;
+            ALL) codes=(MM LA KH VN MY-SG);;
+            MM|LA|KH|VN|MY-SG) codes=("$COUNTRY");;
             *) exit 1;;
           esac
           gh release download -R protomaps/go-pmtiles -p '*Linux_x86_64.tar.gz' -O "$RUNNER_TEMP/pmtiles.tgz"
@@ -87,19 +87,17 @@ jobs:
             test -s "new/$code.pmtiles"
           done
           cp new/*.pmtiles site/
-          if [[ "$COUNTRY" == MY-SG && -f "site/MY.pmtiles" && -f "site/SG.pmtiles" ]]; then
-            old=$(( $(stat -c%s "site/MY.pmtiles") + $(stat -c%s "site/SG.pmtiles") ))
-            combined=$(stat -c%s "new/MY-SG.pmtiles")
-            printf 'MY+SG old: %s bytes; combined: %s bytes; savings after retirement: %s bytes\n' "$old" "$combined" "$((old-combined))" | tee -a "$GITHUB_STEP_SUMMARY"
-          fi
       - name: Stage and validate complete candidate site
         run: |
           set -euo pipefail
+          # Only retire older assets if the validated replacement is present.
+          test -s "site/MY-SG.pmtiles"
+          rm -f "site/MY.pmtiles" "site/SG.pmtiles"
           cp README.md site/README.md
           printf '%s\n' '<!doctype html><meta charset=utf-8><title>MapData</title><p>AirNavFlow planning data. © OpenStreetMap contributors; Protomaps. Not for navigation.</p>' > site/index.html
           python tools/check_site.py site --limit "$LIMIT" --pattern "$PATTERN" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Upload selected files to Release
-        if: inputs.country != 'DEPLOY'
+        if: env.COUNTRY != 'DEPLOY'
         run: |
           set -euo pipefail
           if ! gh release view "$TAG" >/dev/null 2>&1; then
@@ -107,7 +105,7 @@ jobs:
           fi
           gh release upload "$TAG" new/*.pmtiles --clobber
       - name: Save generated regions for review
-        if: inputs.country != 'DEPLOY'
+        if: env.COUNTRY != 'DEPLOY'
         uses: actions/upload-artifact@v4
         with:
           name: buffered-regions
@@ -124,3 +122,18 @@ jobs:
           set -euo pipefail
           python tools/check_site.py site --limit "$LIMIT" --pattern "$PATTERN" \
             --url "https://spidersqdn.github.io/MapData/" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Retire legacy MY and SG Release assets after successful deployment
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" --json assets --jq '.assets[].name' > "$RUNNER_TEMP/retire-assets.txt"
+          grep -Fx "MY-SG.pmtiles" "$RUNNER_TEMP/retire-assets.txt"
+          for asset in "MY.pmtiles" "SG.pmtiles"; do
+            if grep -Fx "$asset" "$RUNNER_TEMP/retire-assets.txt"; then
+              gh release delete-asset "$TAG" "$asset" --yes
+            fi
+          done
+          gh release view "$TAG" --json assets --jq '.assets[].name' > "$RUNNER_TEMP/remaining-assets.txt"
+          grep -Fx "MY-SG.pmtiles" "$RUNNER_TEMP/remaining-assets.txt"
+          if grep -Fx "MY.pmtiles" "$RUNNER_TEMP/remaining-assets.txt" || grep -Fx "SG.pmtiles" "$RUNNER_TEMP/remaining-assets.txt"; then
+            echo "Legacy asset remains" >&2; exit 1
+          fi
