@@ -9,3 +9,8 @@ AirNavFlow country OSM vector basemap (z0–13) for MM, LA, KH, VN, MY, SG. Plan
 - Candidate site must be strictly below 950 MB (decimal). After deployment the workflow checks each file with Range 0–126, status 206, content range/size and PMTiles v3 signature.
 - Data: [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [Protomaps](https://protomaps.com/).
 - Boundaries: [Natural Earth public domain](https://www.naturalearthdata.com/about/terms-of-use/). Coverage is approximate and not a guarantee of offshore or FIR coverage.
+
+### Malaysia + Singapore migration
+- Select `MY-SG` in the workflow to build `MY-SG.pmtiles` from the union of both existing buffered coverage geometries at the same maximum zoom. The workflow reports the candidate savings relative to the old two files.
+- During migration, `MY` and `SG` remain published for existing clients. Do not retire the old assets until the combined app and offline downloads are verified. `ALL` still rebuilds the legacy country files during this stage.
+- The site size guard applies to the temporary combined and legacy files as well; if over capacity, the workflow fails before uploading the new file.
