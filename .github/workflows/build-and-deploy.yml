@@ -42,6 +42,10 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p site new
+          if [ "$COUNTRY" = "ALL" ]; then
+            echo "COUNTRY=ALL: rebuilding all countries; skipping existing Release download."
+            exit 0
+          fi
           gh release list --limit 100 --json tagName > "$RUNNER_TEMP/releases.json"
           if jq -e --arg tag "$TAG" 'any(.tagName == $tag)' "$RUNNER_TEMP/releases.json"; then
             gh release view "$TAG" --json assets > "$RUNNER_TEMP/assets.json"
@@ -56,7 +60,7 @@ jobs:
         run: |
           set -euo pipefail
           pip install 'shapely==2.1.2' 'pyproj==3.7.2'
-          curl -fL --retry 3 --max-time 180 \
+          curl -fL --retry 3 --retry-all-errors --max-time 180 \
             https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_10m_admin_0_countries.geojson \
             -o "$RUNNER_TEMP/countries.geojson"
           python tools/regions.py "$RUNNER_TEMP/countries.geojson" regions
@@ -83,8 +87,16 @@ jobs:
           test -n "$SRC"
           echo "Source: $SRC" | tee -a "$GITHUB_STEP_SUMMARY"
           for code in "${codes[@]}"; do
-            pmtiles extract "$SRC" "new/$code.pmtiles" --region="regions/$code.geojson" --maxzoom=13
-            test -s "new/$code.pmtiles"
+            ok=0
+            for attempt in 1 2 3; do
+              rm -f "new/$code.pmtiles"
+              if pmtiles extract "$SRC" "new/$code.pmtiles" --region="regions/$code.geojson" --maxzoom=13 && [ -s "new/$code.pmtiles" ]; then
+                ok=1; break
+              fi
+              echo "pmtiles extract failed for $code (attempt $attempt/3), retrying..." >&2
+              sleep $((attempt * 5))
+            done
+            test "$ok" = 1
           done
           cp new/*.pmtiles site/
       - name: Stage and validate complete candidate site
